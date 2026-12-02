@@ -38,6 +38,13 @@
 <button class="sub" id="download">④ 카드 이미지 저장</button>
 <button class="sub" id="external">⑤ 외부 브라우저로 열기 시도</button>
 
+<h2>4. 관리 링크 카톡으로 저장 (카카오 공유)</h2>
+<div class="box"><table id="kakaoEnv"></table>
+<input id="kakaoKey" placeholder="카카오 JavaScript 키 붙여넣기" style="width:100%;box-sizing:border-box;padding:10px;margin-top:8px;border:1px solid #dde3dd;border-radius:8px;font-size:14px">
+</div>
+<button id="kakaoShare">⑥ 카톡 공유창 열기 (나와의 채팅 고르기)</button>
+<button class="sub" id="kakaoFallback">⑦ 안 되면: 관리 링크 복사</button>
+
 <h2>결과 로그</h2>
 <div id="log"></div>
 
@@ -123,6 +130,40 @@ document.getElementById("external").onclick = () => {
   if (/KAKAOTALK/i.test(ua)) { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url); log("카톡 외부 브라우저 스킴 시도"); }
   else if (os === "Android") { location.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end"; log("안드로이드 크롬 intent 시도"); }
   else { log("iOS 인스타는 자동 방법 없음 → 오른쪽 위 ··· → '외부 브라우저로 열기' 안내 필요"); }
+};
+
+// 4. 카카오 공유: 로그인 없이 공유창 → 사용자가 "나와의 채팅"을 고르면 나에게 저장
+const MANAGE = location.origin + location.pathname + "?manage=demo-1234";
+const kakaoEnv = document.getElementById("kakaoEnv");
+const keyInput = document.getElementById("kakaoKey");
+try { keyInput.value = localStorage.getItem("kakaoKey") || ""; } catch (e) {}
+const sdk = document.createElement("script");
+sdk.src = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js";
+sdk.onload = () => { row(kakaoEnv, "카카오 SDK 로드", mark(true)); log("카카오 SDK 로드됨"); };
+sdk.onerror = () => { row(kakaoEnv, "카카오 SDK 로드", mark(false)); log("카카오 SDK 로드 실패"); };
+document.head.appendChild(sdk);
+row(kakaoEnv, "공유할 관리 링크(가짜)", MANAGE);
+
+document.getElementById("kakaoShare").onclick = () => {
+  const key = keyInput.value.trim();
+  if (!window.Kakao) { log("SDK 아직 없음"); return; }
+  if (!key) { log("JavaScript 키를 먼저 넣어 줘"); return; }
+  try { localStorage.setItem("kakaoKey", key); } catch (e) {}
+  try {
+    if (!Kakao.isInitialized()) Kakao.init(key);
+    log("Kakao.init: " + Kakao.isInitialized());
+    Kakao.Share.sendDefault({
+      objectType: "text",
+      text: "🎄 내 크리스마스 지도 관리 링크\n12/25에 이 링크로 편지를 열어요. 다른 사람에게 보내지 마세요.",
+      link: { mobileWebUrl: MANAGE, webUrl: MANAGE },
+      buttonTitle: "내 지도 열기",
+    });
+    log("sendDefault 호출함 → 카톡 공유창이 떴는지, 나와의 채팅이 목록에 있는지 확인");
+  } catch (e) { log("카카오 공유 실패: " + e.name + " " + e.message); }
+};
+document.getElementById("kakaoFallback").onclick = async () => {
+  try { await navigator.clipboard.writeText(MANAGE); log("관리 링크 복사 성공"); }
+  catch (e) { log("관리 링크 복사 실패: " + e.name); }
 };
 </script>
 </body>
