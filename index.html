@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹뷰·공유 테스트</title>
+<style>
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; margin: 0; padding: 16px; background: #f4f6f4; color: #1d2a24; }
+  h1 { font-size: 20px; margin: 4px 0 12px; }
+  h2 { font-size: 15px; margin: 20px 0 8px; }
+  .box { background: #fff; border: 1px solid #dde3dd; border-radius: 10px; padding: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 5px 4px; border-bottom: 1px solid #eef1ee; vertical-align: top; word-break: break-all; }
+  td:first-child { color: #5c6b63; width: 42%; }
+  .ok { color: #1f7a4a; font-weight: 600; } .no { color: #b8432f; font-weight: 600; }
+  button { display: block; width: 100%; padding: 13px; margin: 8px 0; font-size: 15px; border-radius: 10px; border: 0; background: #2f5d4a; color: #fff; }
+  button.sub { background: #e4ebe6; color: #1d2a24; }
+  #log { font-size: 12px; white-space: pre-wrap; background: #1d2a24; color: #e6ece8; border-radius: 10px; padding: 10px; min-height: 60px; }
+  canvas { width: 45%; border-radius: 8px; display: block; margin: 8px auto; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+</style>
+</head>
+<body>
+<h1>📮 웹뷰·스토리 공유 테스트</h1>
+<p style="font-size:13px;color:#5c6b63;margin:0">인스타 DM·카톡으로 이 링크를 보내서 열어 보고, 결과 화면을 캡처해 줘. 앱을 완전히 껐다가 다시 열어서 한 번 더 캡처.</p>
+
+<h2>1. 지금 브라우저</h2>
+<div class="box"><table id="env"></table></div>
+
+<h2>2. 저장소 유지 (B01)</h2>
+<div class="box"><table id="store"></table></div>
+<button class="sub" id="reset">저장값 지우고 처음부터</button>
+
+<h2>3. 스토리 공유</h2>
+<canvas id="card" width="720" height="1280"></canvas>
+<button id="shareFile">① 링크 복사 + 카드로 공유창 열기</button>
+<button class="sub" id="shareUrl">② 링크만 공유창으로</button>
+<button class="sub" id="copyOnly">③ 링크 복사만</button>
+<button class="sub" id="download">④ 카드 이미지 저장</button>
+<button class="sub" id="external">⑤ 외부 브라우저로 열기 시도</button>
+
+<h2>결과 로그</h2>
+<div id="log"></div>
+
+<script>
+const LINK = location.origin + location.pathname + "?from=test";
+const log = (m) => { document.getElementById("log").textContent += new Date().toLocaleTimeString() + "  " + m + "\n"; };
+const mark = (v) => v ? '<span class="ok">O</span>' : '<span class="no">X</span>';
+const row = (t, k, v) => { t.insertAdjacentHTML("beforeend", `<tr><td>${k}</td><td>${v}</td></tr>`); };
+
+// 1. 환경
+const ua = navigator.userAgent;
+const inapp = /Instagram/i.test(ua) ? "인스타그램" : /KAKAOTALK/i.test(ua) ? "카카오톡" : /FBAN|FBAV/i.test(ua) ? "페이스북" : /NAVER/i.test(ua) ? "네이버" : "일반 브라우저로 보임";
+const os = /iPhone|iPad/i.test(ua) ? "iOS" : /Android/i.test(ua) ? "Android" : "기타";
+const env = document.getElementById("env");
+row(env, "인앱 감지", inapp);
+row(env, "OS", os);
+row(env, "HTTPS", mark(location.protocol === "https:"));
+row(env, "navigator.share", mark(!!navigator.share));
+let canFile = false;
+try { canFile = !!(navigator.canShare && navigator.canShare({ files: [new File([""], "a.png", { type: "image/png" })] })); } catch (e) {}
+row(env, "파일 공유 (canShare files)", mark(canFile));
+row(env, "clipboard.writeText", mark(!!(navigator.clipboard && navigator.clipboard.writeText)));
+row(env, "User-Agent", `<span style="font-size:11px">${ua}</span>`);
+
+// 2. 저장소: 첫 방문 시각을 쿠키·localStorage에 넣고, 다시 열었을 때 남아 있는지 본다
+const store = document.getElementById("store");
+const now = new Date().toLocaleString();
+let ls = null; try { ls = localStorage.getItem("firstVisit"); if (!ls) localStorage.setItem("firstVisit", now); } catch (e) { ls = "에러: " + e.message; }
+const ck = (document.cookie.match(/(?:^|; )firstVisit=([^;]*)/) || [])[1];
+if (!ck) document.cookie = "firstVisit=" + encodeURIComponent(now) + "; max-age=" + 60 * 60 * 24 * 90 + "; path=/; SameSite=Lax; Secure";
+let visits = 0; try { visits = Number(localStorage.getItem("visits") || 0) + 1; localStorage.setItem("visits", visits); } catch (e) {}
+row(store, "지금 시각", now);
+row(store, "쿠키 첫 방문", ck ? decodeURIComponent(ck) + " ✅ 유지됨" : "없음 → 방금 저장함");
+row(store, "localStorage 첫 방문", ls ? ls + " ✅ 유지됨" : "없음 → 방금 저장함");
+row(store, "이 저장소로 연 횟수", visits || "저장 안 됨");
+document.getElementById("reset").onclick = () => {
+  try { localStorage.clear(); } catch (e) {}
+  document.cookie = "firstVisit=; max-age=0; path=/";
+  location.reload();
+};
+
+// 3. 카드 그리기 (실제 서비스 카드 흉내: 지도 느낌 + n통 + 아래쪽 스티커 자리)
+const c = document.getElementById("card"), g = c.getContext("2d");
+g.fillStyle = "#16241e"; g.fillRect(0, 0, 720, 1280);
+for (let i = 0; i < 90; i++) { g.fillStyle = "rgba(255,255,255," + Math.random() * .7 + ")"; g.beginPath(); g.arc(Math.random() * 720, Math.random() * 900, Math.random() * 2.5, 0, 7); g.fill(); }
+g.fillStyle = "#2f5d4a"; g.beginPath(); g.ellipse(360, 620, 230, 300, -0.3, 0, 7); g.fill();
+g.fillStyle = "#e27a63"; g.beginPath(); g.arc(380, 700, 16, 0, 7); g.fill();
+g.strokeStyle = "#f4e3b0"; g.setLineDash([10, 12]); g.lineWidth = 4;
+[[200, 380], [520, 420], [260, 520]].forEach(([x, y]) => { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 60, y + 200, 380, 700); g.stroke(); g.font = "44px serif"; g.fillText("✉️", x - 22, y + 14); });
+g.setLineDash([]); g.fillStyle = "#fff"; g.textAlign = "center";
+g.font = "bold 54px sans-serif"; g.fillText("편지 3통이 날아오는 중", 360, 150);
+g.font = "34px sans-serif"; g.fillText("크리스마스 0시에 도착 · D-6", 360, 210);
+g.strokeStyle = "rgba(255,255,255,.7)"; g.setLineDash([14, 10]); g.lineWidth = 3; g.strokeRect(150, 1040, 420, 120);
+g.setLineDash([]); g.font = "30px sans-serif"; g.fillText("여기에 링크 스티커 붙이기 ↓", 360, 1110);
+
+const cardFile = () => new Promise(r => c.toBlob(b => r(new File([b], "my-map.png", { type: "image/png" })), "image/png"));
+const copy = async () => {
+  try { await navigator.clipboard.writeText(LINK); log("링크 복사 성공"); return true; }
+  catch (e) { log("링크 복사 실패: " + e.name); return false; }
+};
+
+document.getElementById("shareFile").onclick = async () => {
+  await copy();
+  try {
+    const f = await cardFile();
+    if (!(navigator.canShare && navigator.canShare({ files: [f] }))) { log("파일 공유 미지원"); return; }
+    await navigator.share({ files: [f] });
+    log("공유창 열림 → 인스타 스토리 선택했는지, 링크 스티커에 붙여넣기 되는지 확인");
+  } catch (e) { log("공유 실패/취소: " + e.name + " " + e.message); }
+};
+document.getElementById("shareUrl").onclick = async () => {
+  try { await navigator.share({ title: "내 크리스마스 지도", url: LINK }); log("링크 공유창 열림"); }
+  catch (e) { log("링크 공유 실패/취소: " + e.name); }
+};
+document.getElementById("copyOnly").onclick = copy;
+document.getElementById("download").onclick = async () => {
+  const f = await cardFile(), a = document.createElement("a");
+  a.href = URL.createObjectURL(f); a.download = "my-map.png"; a.click();
+  log("이미지 저장 시도 (웹뷰에선 안 될 수 있음)");
+};
+document.getElementById("external").onclick = () => {
+  const url = location.href;
+  if (/KAKAOTALK/i.test(ua)) { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url); log("카톡 외부 브라우저 스킴 시도"); }
+  else if (os === "Android") { location.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end"; log("안드로이드 크롬 intent 시도"); }
+  else { log("iOS 인스타는 자동 방법 없음 → 오른쪽 위 ··· → '외부 브라우저로 열기' 안내 필요"); }
+};
+</script>
+</body>
+</html>
