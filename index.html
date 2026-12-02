@@ -136,7 +136,9 @@ document.getElementById("external").onclick = () => {
 const MANAGE = location.origin + location.pathname + "?manage=demo-1234";
 const kakaoEnv = document.getElementById("kakaoEnv");
 const keyInput = document.getElementById("kakaoKey");
-try { keyInput.value = localStorage.getItem("kakaoKey") || ""; } catch (e) {}
+// milestone 앱의 milestone-web JS 키 (JS 키는 웹에 노출되는 용도, 등록된 도메인에서만 동작)
+const DEFAULT_KAKAO_KEY = "eb25e07bffa49b0a872e355d8ae4fb07";
+try { keyInput.value = localStorage.getItem("kakaoKey") || DEFAULT_KAKAO_KEY; } catch (e) { keyInput.value = DEFAULT_KAKAO_KEY; }
 const sdk = document.createElement("script");
 sdk.src = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js";
 sdk.onload = () => { row(kakaoEnv, "카카오 SDK 로드", mark(true)); log("카카오 SDK 로드됨"); };
