@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카카오 로그인 인앱 테스트</title>
+<style>
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; margin: 0; padding: 16px; background: #f4f6f4; color: #1d2a24; }
+  h1 { font-size: 20px; margin: 4px 0 12px; }
+  h2 { font-size: 15px; margin: 20px 0 8px; }
+  .box { background: #fff; border: 1px solid #dde3dd; border-radius: 10px; padding: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 5px 4px; border-bottom: 1px solid #eef1ee; vertical-align: top; word-break: break-all; }
+  td:first-child { color: #5c6b63; width: 42%; }
+  .ok { color: #1f7a4a; font-weight: 600; } .no { color: #b8432f; font-weight: 600; }
+  button { display: block; width: 100%; padding: 13px; margin: 8px 0; font-size: 15px; border-radius: 10px; border: 0; background: #fee500; color: #191919; font-weight: 600; }
+  button.sub { background: #e4ebe6; color: #1d2a24; font-weight: 400; }
+  #log { font-size: 12px; white-space: pre-wrap; background: #1d2a24; color: #e6ece8; border-radius: 10px; padding: 10px; min-height: 60px; }
+</style>
+</head>
+<body>
+<h1>🔑 카카오 로그인 인앱 테스트</h1>
+<p style="font-size:13px;color:#5c6b63;margin:0">인스타 DM으로 이 링크를 보내서 인스타 안에서 열고, ①을 눌러 로그인해 봐. 돌아온 화면을 캡처해 줘. ②는 카톡 앱 없이 웹 로그인으로 비교용.</p>
+
+<h2>1. 지금 브라우저</h2>
+<div class="box"><table id="env"></table></div>
+
+<h2>2. 로그인</h2>
+<button id="talk">① 카카오로 로그인 (카톡 앱으로)</button>
+<button class="sub" id="web">② 카카오로 로그인 (웹 로그인 화면)</button>
+<button class="sub" id="reset">기록 지우고 처음부터</button>
+
+<h2>3. 돌아온 결과</h2>
+<div class="box"><table id="result"><tr><td>상태</td><td>아직 로그인 안 함</td></tr></table></div>
+
+<h2>결과 로그</h2>
+<div id="log"></div>
+
+<script>
+// 이 테스트는 "인가 코드가 같은 인앱 브라우저로 돌아오는지"까지만 본다.
+// 코드로 토큰을 받는 건 서버(REST 키·시크릿)가 할 일이라 여기서는 하지 않는다.
+const KAKAO_JS_KEY = "eb25e07bffa49b0a872e355d8ae4fb07";
+const REDIRECT_URI = location.origin + location.pathname;   // 이 페이지로 돌아온다 (카카오 콘솔에 등록 필요)
+
+const log = (m) => { document.getElementById("log").textContent += new Date().toLocaleTimeString() + "  " + m + "\n"; };
+const mark = (v) => v ? '<span class="ok">O</span>' : '<span class="no">X</span>';
+const row = (t, k, v) => { t.insertAdjacentHTML("beforeend", `<tr><td>${k}</td><td>${v}</td></tr>`); };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const ua = navigator.userAgent;
+const browserName = (u) => /Instagram/i.test(u) ? "인스타그램 인앱" : /KAKAOTALK/i.test(u) ? "카카오톡 인앱" : /FBAN|FBAV/i.test(u) ? "페이스북 인앱" : /CriOS|Chrome/i.test(u) ? "크롬" : /Safari/i.test(u) ? "사파리" : "모름";
+const env = document.getElementById("env");
+row(env, "지금 브라우저", browserName(ua));
+row(env, "OS", /iPhone|iPad/i.test(ua) ? "iOS" : /Android/i.test(ua) ? "Android" : "기타");
+row(env, "User-Agent", `<span style="font-size:11px">${esc(ua)}</span>`);
+
+// 로그인 누르기 전 브라우저에 표시를 남겨 두고, 돌아왔을 때 그 표시가 있으면 "같은 브라우저"로 돌아온 것
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+
+const params = new URLSearchParams(location.search);
+const result = document.getElementById("result");
+if (params.has("code") || params.has("error")) {
+  result.innerHTML = "";
+  const started = store.get("loginStart");
+  let before = null;
+  try { before = JSON.parse(started); } catch (e) {}
+  row(result, "인가 코드 받음", mark(params.has("code")));
+  if (params.has("error")) row(result, "에러", esc(params.get("error") + " / " + (params.get("error_description") || "")));
+  row(result, "state 일치", mark(before && params.get("state") === before.state));
+  row(result, "같은 브라우저로 돌아옴 (누르기 전 표시 있음)", mark(!!before));
+  row(result, "누를 때 브라우저", before ? esc(before.browser + " · " + before.mode) : "표시 없음 (다른 브라우저로 열린 것)");
+  row(result, "돌아온 브라우저", browserName(ua));
+  if (before) row(result, "걸린 시간", Math.round((Date.now() - before.at) / 1000) + "초");
+  log("돌아옴: code=" + params.has("code") + ", 같은 브라우저=" + !!before + ", 지금=" + browserName(ua));
+  history.replaceState(null, "", location.pathname);   // 코드는 주소창에서 바로 지운다 (캡처에 안 찍히게)
+}
+
+const sdk = document.createElement("script");
+sdk.src = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js";
+sdk.onload = () => { if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY); log("카카오 SDK 준비됨"); };
+sdk.onerror = () => log("카카오 SDK 로드 실패");
+document.head.appendChild(sdk);
+
+const login = (throughTalk) => {
+  if (!window.Kakao || !Kakao.isInitialized()) { log("SDK 아직 준비 안 됨, 잠깐 뒤에 다시"); return; }
+  const state = Math.random().toString(36).slice(2);
+  const mode = throughTalk ? "카톡 앱" : "웹 로그인";
+  store.set("loginStart", JSON.stringify({ state, at: Date.now(), browser: browserName(ua), mode }));
+  log(mode + "으로 로그인 시작");
+  Kakao.Auth.authorize({ redirectUri: REDIRECT_URI, state, throughTalk });
+};
+document.getElementById("talk").onclick = () => login(true);
+document.getElementById("web").onclick = () => login(false);
+document.getElementById("reset").onclick = () => { store.del("loginStart"); location.href = location.pathname; };
+</script>
+</body>
+</html>
