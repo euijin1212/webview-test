@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카드 이미지 저장 테스트</title>
+<style>
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; margin: 0; padding: 16px; background: #f4f6f4; color: #1d2a24; }
+  h1 { font-size: 20px; margin: 4px 0 8px; }
+  h2 { font-size: 15px; margin: 22px 0 6px; }
+  p.note { font-size: 13px; color: #5c6b63; margin: 4px 0; line-height: 1.5; }
+  .box { background: #fff; border: 1px solid #dde3dd; border-radius: 10px; padding: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 5px 4px; border-bottom: 1px solid #eef1ee; vertical-align: top; word-break: break-all; }
+  td:first-child { color: #5c6b63; width: 42%; }
+  .ok { color: #1f7a4a; font-weight: 600; } .no { color: #b8432f; font-weight: 600; }
+  /* 서비스(ShareStorySheet)와 같은 설정: 길게 눌러 저장 메뉴를 막지 않음 */
+  .card { display: block; width: 55%; margin: 8px auto; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.15); -webkit-touch-callout: default; user-select: auto; }
+  button { display: block; width: 100%; padding: 13px; margin: 8px 0; font-size: 15px; border-radius: 10px; border: 0; background: #e4ebe6; color: #1d2a24; }
+  #log { font-size: 12px; white-space: pre-wrap; background: #1d2a24; color: #e6ece8; border-radius: 10px; padding: 10px; min-height: 60px; }
+</style>
+</head>
+<body>
+<h1>🖼️ 카드 이미지 저장 테스트</h1>
+<p class="note">인스타 DM으로 받은 링크를 눌러서 열어 주세요 (크롬 말고 인스타 안에서). 아래 카드 A·B·C를 하나씩 <b>길게 눌러</b> 보고, 메뉴에 "이미지 저장"·"이미지 다운로드" 같은 게 뜨면 눌러 주세요.</p>
+<p class="note">다 하고 나서 <b>갤러리(사진 앱)</b>에 A·B·C 중 어떤 게 들어왔는지 확인해서 이 화면 + 갤러리 화면을 캡처해 주세요.</p>
+
+<h2>지금 브라우저</h2>
+<div class="box"><table id="env"></table></div>
+
+<h2>A. 서비스와 같은 방식 (blob 주소)</h2>
+<p class="note">실제 마일로 「스토리에 올리기」 카드가 이 방식이에요. 이게 제일 중요해요</p>
+<img id="imgA" class="card" alt="카드 A">
+
+<h2>B. data 주소</h2>
+<img id="imgB" class="card" alt="카드 B">
+
+<h2>C. 일반 PNG 파일 (서버 주소)</h2>
+<img id="imgC" class="card" alt="카드 C" src="save-card.png">
+
+<h2>D. 버튼으로 내려받기</h2>
+<button id="download">D. 카드 이미지 내려받기 (a download)</button>
+
+<h2>결과 로그</h2>
+<div id="log"></div>
+
+<script>
+const log = (m) => { document.getElementById("log").textContent += new Date().toLocaleTimeString() + "  " + m + "\n"; };
+const mark = (v) => v ? '<span class="ok">O</span>' : '<span class="no">X</span>';
+const row = (t, k, v) => { t.insertAdjacentHTML("beforeend", `<tr><td>${k}</td><td>${v}</td></tr>`); };
+
+const ua = navigator.userAgent;
+const inapp = /Instagram/i.test(ua) ? "인스타그램" : /KAKAOTALK/i.test(ua) ? "카카오톡" : /FBAN|FBAV/i.test(ua) ? "페이스북" : "일반 브라우저로 보임";
+const os = /iPhone|iPad/i.test(ua) ? "iOS" : /Android/i.test(ua) ? "Android" : "기타";
+const env = document.getElementById("env");
+row(env, "인앱 감지", inapp);
+row(env, "OS", os);
+let canFile = false;
+try { canFile = !!(navigator.canShare && navigator.canShare({ files: [new File([""], "a.png", { type: "image/png" })] })); } catch (e) {}
+row(env, "파일 공유 (canShare files)", mark(canFile));
+row(env, "User-Agent", `<span style="font-size:11px">${ua}</span>`);
+
+// 카드 그리기 (1080x1920 비율, 서비스 카드 흉내)
+const draw = (label) => {
+  const c = document.createElement("canvas"); c.width = 540; c.height = 960;
+  const g = c.getContext("2d");
+  g.fillStyle = "#16241e"; g.fillRect(0, 0, 540, 960);
+  g.fillStyle = "#f2c94c"; g.font = "28px sans-serif"; g.fillText("Merry Christmas", 40, 70);
+  g.fillStyle = "#efe6da"; g.fillRect(170, 330, 200, 140);
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 44px sans-serif"; g.fillText(label, 270, 620);
+  g.font = "24px sans-serif"; g.fillText("길게 눌러 저장 테스트", 270, 670);
+  return c;
+};
+
+// A: 서비스와 같이 canvas → blob → URL.createObjectURL
+draw("A. blob 주소").toBlob((b) => { document.getElementById("imgA").src = URL.createObjectURL(b); log("A 준비됨 (blob)"); }, "image/png");
+// B: data URL
+document.getElementById("imgB").src = draw("B. data 주소").toDataURL("image/png");
+
+// 길게 누르면 안드로이드에서는 보통 contextmenu 이벤트가 와요. 메뉴가 떴는지 짐작용
+["imgA", "imgB", "imgC"].forEach((id) => {
+  const el = document.getElementById(id);
+  el.addEventListener("contextmenu", () => log(id.slice(3) + " 길게 누름 감지 (contextmenu)"));
+  el.addEventListener("error", () => log(id.slice(3) + " 이미지 로드 실패"));
+});
+
+document.getElementById("download").onclick = () => {
+  draw("D. 내려받기").toBlob((b) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b); a.download = "milero-save-test-D.png"; a.click();
+    log("D 내려받기 시도 → 다운로드 알림이 떴는지, 갤러리/다운로드 폴더에 생겼는지 확인");
+  }, "image/png");
+};
+</script>
+</body>
+</html>
